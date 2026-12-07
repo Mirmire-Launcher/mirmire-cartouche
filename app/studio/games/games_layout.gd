@@ -14,8 +14,11 @@ var side_size: float
 
 ## A bounded set of candidates, so a large library never adds per-frame work: those of a row drawn [param within]
 ## places from its centre. MediaView orders them. Two games stand side by side, the first on the left: round a ring
-## each would stand on both sides of the other, and jump from one to the other as the row moves.
+## each would stand on both sides of the other, and jump from one to the other as the row moves. One game stands
+## alone: round a ring of one it would be back in the middle at every place the row slides by.
 static func offsets(count: int, scroll: float, within := MediaView.DRAWN_WITHIN) -> Dictionary[int, float]:
+	if count == 1:
+		return {0: -scroll}
 	if count == 2:
 		return {0: -scroll, 1: 1.0 - scroll}
 	var span := 2 * ceili(within) + 1
@@ -26,6 +29,21 @@ static func offsets(count: int, scroll: float, within := MediaView.DRAWN_WITHIN)
 		var game := posmod(start + index, count)
 		shown[game] = MediaView.offset(game, scroll, count)
 	return shown
+
+
+## How present a game [param offset] places from the middle is in a row of [param count]: whole, but gone over the half
+## place before the ring's far side, where it passes from one end of the row to the other; one game, or two side by
+## side, pass nowhere.
+static func presence(count: int, offset: float) -> float:
+	return 1.0 if count <= 2 else clampf(count - 2.0 * absf(offset), 0.0, 1.0)
+
+
+## The games of [method offsets] nearest the middle first: the middle one's picture is asked before its neighbours'.
+static func nearest_first(shown: Dictionary[int, float]) -> Array[int]:
+	var nearest: Array[int] = []
+	nearest.assign(shown.keys())
+	nearest.reverse()
+	return nearest
 
 
 ## Drops the file read, so that the next layout follows a file the debug bridge reloaded.
@@ -44,7 +62,8 @@ func _init(medium: String) -> void:
 	var position: Array = pose["position"]
 	chosen = Transform3D(Basis.from_euler(_vector(angles) * PI / 180.0).scaled(Vector3.ONE * size), _vector(position))
 	side = Vector2(1.25, 0.02) if cart else Vector2(0.96, -0.25)
-	side_size = 0.66 if cart else 0.56
+	# Neighbours are a share of the chosen one: a medium posed smaller stands smaller beside it too.
+	side_size = (0.7765 if cart else 0.7179) * size
 
 
 static func _vector(xyz: Array) -> Vector3:

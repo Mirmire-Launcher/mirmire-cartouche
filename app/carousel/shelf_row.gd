@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name ShelfRow
-extends Node3D
+extends SearchedRow
 ## The row of one shelf's games. A fixed pool of places is recycled as the row moves, so its cost
 ## does not depend on the number of games; a place keeps its game, and its drawn label, while the
 ## game stays in view. GamesLayout places its media; Motion.Spring follows each press.
@@ -18,6 +18,7 @@ var label_images: GameArt:
 	set(art):
 		label_images = art
 		art.loaded.connect(refresh_label)
+		art.fit(_places.size())
 var camera: Camera3D
 var games_float := false
 ## Whether the games stand in a straight line on a screen whose shelf is an arc, as on the wider ones.
@@ -37,24 +38,15 @@ var random := RandomNumberGenerator.new()
 var _games: Array[AndroidServices.Game] = []
 var _models: Dictionary[String, PackedScene] = {}
 var _look := LabelLook.new()
-## The selected game's position on the endless row (see [CarouselLayout]); the scroll follows it.
-var _position := 0
-var _scroll := 0.0
 ## What the last [method _process] arranged: whether the row stood out of sight, where it scrolled, the labels' edits.
 var _arranged_out := false
 var _arranged_scroll := 0.0
 var _arranged_edits := 0
-var _spring := Motion.Spring.new(0.0)
 var _title_tops: Dictionary[PackedScene, Vector3] = {}
-## The direction held (-1 or 1), 0 when none.
-var _held := 0
-var _repeat := CarouselLayout.Repeat.new()
 var _clock_s := 0.0
 ## How far the selected game's float and sway have gone, in seconds at full pace.
 var _pose_s := 0.0
-var _stick := Vector2.ZERO
 var _selected_in_row := Transform3D.IDENTITY
-var _turn := StickTurn.new()
 var _places: Array[ShelfPlace] = []
 ## How many places from the centre the row draws its games ([method _fit_width]).
 var _within := MediaView.DRAWN_WITHIN
@@ -80,14 +72,9 @@ var _downloads: Dictionary[String, float] = {}
 var _pick := -1
 
 
-func is_settling() -> bool:
-	return not is_equal_approx(_scroll, float(_position))
-
-
 ## Stops a row between steps at its selected position before another screen opens.
 func settle() -> void:
-	_scroll = float(_position)
-	_spring = Motion.Spring.new(_scroll)
+	_still_at(_position)
 	arrange()
 
 
@@ -116,11 +103,7 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	_clock_s += delta
 	_pose_s += delta * pace
-	if _held != 0 and _repeat.due(delta):
-		step(_held)
-	_spring.target = _position
-	_spring.step(delta)
-	_scroll = _spring.position
+	_move(delta)
 	if not _games.is_empty():
 		if _stand.amount > 0.0 and _stick.is_zero_approx():
 			_turn.release()
@@ -154,11 +137,12 @@ func keep_models(models: Array[PackedScene]) -> void:
 
 
 ## Shows [param games] (in shelf order) from index [param selected], each on the model of its medium
-## in [param models] (by [member AndroidServices.Game.medium]), with labels of [param look]. Every
+## in [param models] (by [member AndroidServices.Game.medium]), with labels of [param look]; sliding in from
+## [param slide] places before it when given ([method show_games]). Every
 ## place's model of each of them is made now, if not yet, rather than as a game of it comes into
 ## view: making one takes about 2 ms on a handheld, its first one 10 to 30 ms.
 func show_shelf(games: Array[AndroidServices.Game], selected: int, models: Dictionary[String, PackedScene],
-		look: LabelLook) -> void:
+		look: LabelLook, slide := 0.0) -> void:
 	_models = models
 	_look = look
 	for place in _places:
@@ -169,21 +153,20 @@ func show_shelf(games: Array[AndroidServices.Game], selected: int, models: Dicti
 	_placed.clear()
 	_downloads.clear()
 	set_process(true)
-	show_games(games, selected)
+	show_games(games, selected, slide)
 
 
 ## Shows [param games] instead, at least one, on the same models: the shelf's games found by a
-## search, or all of them again, from index [param selected]. A game still in view keeps its place
-## and its label.
-func show_games(games: Array[AndroidServices.Game], selected: int) -> void:
+## search, or all of them again, from index [param selected], sliding in from [param slide] places before it as
+## [method jump] does. A game still in view keeps its place and its label.
+func show_games(games: Array[AndroidServices.Game], selected: int, slide := 0.0) -> void:
 	var kept: Dictionary[String, ShelfPlace] = {}
 	for game: int in _placed:
 		kept[_games[game].id] = _placed[game]
 	_games = games
 	_reads_left.clear()
 	_position = selected
-	_scroll = selected
-	_spring = Motion.Spring.new(selected)
+	_still_at(selected - slide)
 	_turn = StickTurn.new()
 	_held = 0
 	_placed.clear()
@@ -195,19 +178,15 @@ func show_games(games: Array[AndroidServices.Game], selected: int) -> void:
 	_unlabelled = _unlabelled.filter(func(place: ShelfPlace) -> bool: return game_at(place) >= 0)
 	_draw_pick()
 	arrange()
+	if slide != 0.0 and not _games.is_empty():
+		_jumped()
 
 
-## Brings the game at [param index] to the centre at once, the row sliding in from [param slide]
-## places before it, towards [param direction] (-1 or 1).
-func jump(index: int, direction: int, slide: float) -> void:
-	var ahead := posmod(index - _position, _games.size())
-	_position = _on_row(_position + (ahead if ahead * 2 <= _games.size() else ahead - _games.size()))
-	_scroll = _position - direction * slide
-	_spring = Motion.Spring.new(_scroll)
-	_turn.release()
-	if Diagnostics.enabled:
-		Diagnostics.trace("carousel", "jump to %d" % selected_index())
-	_selected()
+func show_found(shelf: Array, positions: PackedInt32Array, selected: int) -> void:
+	var games: Array[AndroidServices.Game] = []
+	for found in positions:
+		games.append(shelf[found])
+	show_games(games, selected)
 
 
 ## Whether the row has a pick: two games or more.
@@ -271,49 +250,10 @@ func selected_medium() -> String:
 	return ConsoleManifest.folder_of(_models[selected_game().medium])
 
 
-## The selected game's position on the endless row: its index, plus the laps made.
-func selected_position() -> int:
-	return _position
-
-
-func selected_index() -> int:
-	return posmod(_position, _games.size())
-
-
 ## Index of the game [param place] shows, -1 when the place is free.
 func game_at(place: ShelfPlace) -> int:
 	var game: Variant = _placed.find_key(place)
 	return game if game is int else -1
-
-
-## Steps once towards [param direction] (-1 or 1), then again and again, faster, until
-## [method release].
-func hold(direction: int) -> void:
-	step(direction)
-	_held = direction
-	_repeat.start()
-
-
-## Stops the steps of [param direction] at once: no step is left pending.
-func release(direction: int) -> void:
-	if _held == direction:
-		_held = 0
-
-
-## Turns the selected game while [param stick] (each axis from -1 to 1) is pushed (see
-## [StickTurn]).
-func inspect(stick: Vector2) -> void:
-	_stick = stick
-
-
-## Turns the selected game with a finger dragged [param pixels] over it; it comes back to the
-## front once [method let_go] (see [StickTurn]).
-func touch_turn(pixels: Vector2) -> void:
-	_turn.touch(pixels)
-
-
-func let_go() -> void:
-	_turn.let_go()
 
 
 ## Stops every move under way: a held direction, the stick. The selection stays where it is.
@@ -323,8 +263,7 @@ func freeze() -> void:
 	# A selected game still out of view has no place to launch from: the row lands on it at once. One in
 	# view keeps its spring, which finishes under the launch.
 	if has_games() and selected_index() not in _placed:
-		_scroll = _position
-		_spring = Motion.Spring.new(_scroll)
+		_still_at(_position)
 		arrange()
 
 
@@ -501,19 +440,17 @@ func _away(from: int, game: int) -> int:
 	return mini(posmod(game - from, _games.size()), posmod(from - game, _games.size()))
 
 
-## [param at] as the row counts it: any whole number round the ring, the first or the second of two games
-## side by side ([method GamesLayout.offsets]), so that either way from one leads to the other.
-func _on_row(at: int) -> int:
-	return posmod(at, 2) if _games.size() == 2 else at
+func _count() -> int:
+	return _games.size()
 
 
-## One step towards [param direction] (-1 or 1); a direction held stays held.
-func step(direction: int) -> void:
-	if _games.size() < 2:
-		return
-	Sounds.play(SoundEffects.Cue.GAME)
-	_position = _on_row(_position + direction)
-	_turn.release()
+func _jumped() -> void:
+	if Diagnostics.enabled:
+		Diagnostics.trace("carousel", "jump to %d" % selected_index())
+	_selected()
+
+
+func _stepped(direction: int) -> void:
 	if Diagnostics.enabled:
 		Diagnostics.trace("carousel", "step %d to %d (held for %d steps)" % [direction, selected_index(), _repeat.steps])
 	_selected()
@@ -539,13 +476,17 @@ func arrange() -> void:
 			if label_images.is_reading(_games[game]):
 				_reads_left[game] = true
 	_stop_far_reads(shown)
-	for game: int in shown:
+	for game: int in GamesLayout.nearest_first(shown):
 		if game not in _placed:
 			var place := _free_place()
 			place.use_model(_models[_games[game].medium])
 			place.shown.clear_label()
 			_placed[game] = place
-			if place not in _unlabelled:
+			# A label already read shows at once (a few shader values); a blank to draw waits its turn, one a frame.
+			if label_images.has_texture(_games[game]):
+				_unlabelled.erase(place)
+				place.shown.show_label(label_images.texture(_games[game]))
+			elif place not in _unlabelled:
 				_unlabelled.append(place)
 	_arrangements += 1
 	var blank_weight := 0.0
@@ -600,14 +541,13 @@ func arrange() -> void:
 		order += 1
 
 
-## The games drawn in the row (not one lent out, launched or hidden) whose id [param wanted] takes, each with where it
-## stands on the screen.
+## The games drawn in the row (not one lent out, launched or hidden) whose id [param wanted] takes.
 func drawn(wanted: Callable) -> Array[Drawn]:
 	var found: Array[Drawn] = []
 	for game: int in _placed:
 		var view := _placed[game].media_view
 		if view and view.visible and wanted.call(_games[game].id):
-			found.append(Drawn.new(_games[game], view, selected_presence if game == selected_index() else neighbours))
+			found.append(Drawn.new(_games[game].id, view, selected_presence if game == selected_index() else neighbours))
 	return found
 
 
@@ -645,6 +585,8 @@ func _fit_width() -> void:
 		var place := ShelfPlace.new()
 		add_child(place)
 		_places.append(place)
+	if label_images:
+		label_images.fit(_places.size())
 
 
 ## The place of the selected game; none while it has none.
@@ -659,21 +601,6 @@ func _free_place() -> ShelfPlace:
 	# Unreachable: there are as many places as games shown at once.
 	push_error("ShelfRow: no free place")
 	return _places[0]
-
-
-## A game drawn in the row: the middle of its top on the screen (px of the canvas), its height there, and how present it
-## is, from 0 (gone) to 1.
-class Drawn:
-	var game: AndroidServices.Game
-	var crown: Vector2
-	var height: float
-	var presence: float
-
-	func _init(drawn_game: AndroidServices.Game, view: MediaView, drawn_presence: float) -> void:
-		game = drawn_game
-		crown = view.crown()
-		height = view.on_screen().size.y
-		presence = drawn_presence
 
 
 ## How the selected game is shown: leaning back and turned as told, it sways slowly so that the

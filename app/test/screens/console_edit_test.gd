@@ -80,6 +80,19 @@ func _usable(carousel: Carousel) -> bool:
 	return await Fixtures.until(self, func() -> bool: return carousel.screen() == Carousel.Screen.GAMES)
 
 
+func test_with_the_last_console_removed_the_climb_from_no_console_to_the_server_shows_no_console() -> void:
+	var device := Fixtures.past_first_launch(self, {"ps2": 3})
+	var carousel := await _edit(device)
+	await _ask_removal(carousel)
+	await _confirm(carousel)
+	assert_bool(await Fixtures.on(self, carousel, "NoConsole")).is_true()
+	await Fixtures.action(self, &"ui_down")
+	await Fixtures.joypad(self, JOY_BUTTON_A)
+	await Fixtures.wait(self, func() -> bool: return carousel.screen() == Carousel.Screen.SERVER)
+	assert_array(carousel._consoles.slots()).is_empty()
+	await Fixtures.wait(self, func() -> bool: return Fixtures.alive(carousel))
+
+
 func test_inv_13_removing_the_last_console_asks_first_then_leads_to_no_console_and_adding_one_again() -> void:
 	var device := Fixtures.past_first_launch(self, {"ps2": 3})
 	var carousel := await _edit(device)
@@ -238,18 +251,22 @@ func test_a_folder_whose_access_is_gone_still_shows_by_name_and_its_place_is_not
 	assert_str(_text(carousel, "Confirm/%Text")).contains("stay where they are")
 
 
-func test_a_console_set_up_without_games_is_offered_again_by_the_form_and_brings_the_carousel() -> void:
+func test_a_console_set_up_without_games_stands_on_the_ring_and_its_empty_games_screen_leads_back() -> void:
 	var device := Fixtures.past_first_launch(self, {"ps2": 0})
-	var carousel := Fixtures.fresh_carousel(self, device)
-	assert_bool(await Fixtures.on(self, carousel, "NoConsole")).is_true()
-	await Fixtures.joypad(self, JOY_BUTTON_A)
-	assert_bool(await Fixtures.on(self, carousel, "AddConsole")).is_true()
-	await Fixtures.choose_console(self, carousel, device)
-	await Fixtures.joypad(self, JOY_BUTTON_A)
-	await Fixtures.wait(self, func() -> bool: return _focused() == "Add")
-	await Fixtures.joypad(self, JOY_BUTTON_A)
-	assert_bool(await _closed(carousel)).is_true()
-	assert_bool(await _usable(carousel)).is_true()
+	var carousel := await Fixtures.shown(self, device)
+	assert_object(Fixtures.shown_screen(carousel)).is_null()
+	assert_int(carousel.screen()).is_equal(Carousel.Screen.CONSOLES)
+	assert_array(carousel._shelves.map(func(shelf: AndroidServices.Shelf) -> String: return shelf.platform_id)) \
+		.is_equal(["ps2"])
+	await Fixtures.press_to(self, carousel, JOY_BUTTON_A, Carousel.Screen.GAMES)
+	assert_bool(carousel._row.has_games()).is_false()
+	assert_bool(carousel._pill.visible).is_false()
+	assert_bool(carousel._no_games.visible).is_true()
+	await Fixtures.joypad(self, JOY_BUTTON_X)
+	await Fixtures.joypad(self, JOY_BUTTON_DPAD_DOWN)
+	assert_int(carousel.screen()).is_equal(Carousel.Screen.GAMES)
+	await Fixtures.press_to(self, carousel, JOY_BUTTON_B, Carousel.Screen.CONSOLES)
+	assert_bool(Fixtures.alive(carousel)).is_true()
 
 
 func test_inv_20_on_the_edit_form_its_swatches_and_the_confirmation_exactly_one_control_has_the_focus() -> void:

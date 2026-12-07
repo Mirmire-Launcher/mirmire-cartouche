@@ -130,13 +130,14 @@ Mirmire Cartouche shows the home only when Mirmire opens it; debug builds show i
 ## Credits
 
 Mirmire Cartouche is built on [Cartouche](https://github.com/Hakimba/cartouche) by Hakimba and its contributors.
-Cartouche, and with it Mirmire Cartouche, builds on these projects, and thanks their authors.
+Cartouche, and with it Mirmire Cartouche, builds on these projects, and thanks their authors. The Credits page at the bottom of the app's
+settings names them too.
 
 | Project | Used for | License |
 |---|---|---|
 | [Daijishō](https://github.com/TapiocaFox/Daijishou) | Platform and emulator definitions (`app/data/platforms/daijishou/`) | MIT |
 | [libretro-database](https://github.com/libretro/libretro-database) | Redump and No-Intro game titles and serials (`app/data/titles/`), cartridge ROMs' CRC32 (`app/data/prints/`) | CC BY-SA 4.0 |
-| [LaunchBox Games Database](https://gamesdb.launchbox-app.com) | Which disc and cartridge scans each game has (`app/data/art/`), and the scans, downloaded on the device | Used with the database's public dump; images stay their owners' |
+| [LaunchBox Games Database](https://gamesdb.launchbox-app.com) | Which disc, cartridge and box scans each game has (`app/data/art/`, `app/data/box_art/`), and the scans, downloaded on the device | Used with the database's public dump; images stay their owners' |
 | [ScreenScraper](https://www.screenscraper.fr) | Which disc and cartridge images each release has (`app/data/screenscraper/`), and the images, downloaded on the device | Data under CC BY-NC-SA 4.0; images stay their owners' |
 | [PlayStation DataCenter](https://psxdatacenter.com) | PS2 disc scans by serial, downloaded on the device | Images stay their owners' |
 | [Fredoka](https://github.com/hafontia/Fredoka-One) | The font of the games' labels (`app/fonts/`) | SIL Open Font License 1.1 |
@@ -193,6 +194,19 @@ The consoles' 3D models are adapted from these downloads (CC-BY-4.0, licence tex
 - This work is based on "Sega Saturn" (https://sketchfab.com/3d-models/sega-saturn-12050d94b9264056968994a207e127fc) by evansharp (https://sketchfab.com/evansharp) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (added for Mirmire)
 - This work is based on "Neo Geo Pocket 3 (3December2020 Day 6)" (https://sketchfab.com/3d-models/neo-geo-pocket-3-3december2020-day-6-38e1b07ea13f4e5e81901da87221aa6a) by bicho.salem (https://sketchfab.com/bicho.salem) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 
+The game boxes of the server shelf are adapted from these downloads (CC-BY-4.0, licence texts beside each box in
+`app/carousel/boxes/`):
+
+- This work is based on "DVD/PS2/Wii case" (https://sketchfab.com/3d-models/dvdps2wii-case-60c2e703f9764cd6885811452802b3aa) by MacDrawz (https://sketchfab.com/MacDrawz) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- This work is based on "Original Xbox Case Battlefront II" (https://sketchfab.com/3d-models/original-xbox-case-battlefront-ii-d5f7df5462b44a6d8340bf27bbde3dfe) by quentin.cdt (https://sketchfab.com/quentin.cdt) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- This work is based on "GAMEBOY TETRIS BOX" (https://sketchfab.com/3d-models/gameboy-tetris-box-067a53c4821047888aea55eadbafb3df) by Frank Rennau (https://sketchfab.com/rennau) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- This work is based on "SNES SUPER MARIO WORLD BOX" (https://sketchfab.com/3d-models/snes-super-mario-world-box-18c44fb2ca494e95b62739da0c8d2a6d) by Frank Rennau (https://sketchfab.com/rennau) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+The Nintendo 64 Game Pak (`app/carousel/media/n64_cart/`) is the model of
+[Devin Sidell](https://www.coroflot.com/devinsidell), bundled and distributed with Cartouche under the free,
+non-exclusive licence its author granted (`app/carousel/media/n64_cart/LICENSE.txt`); only the game's label, the
+back's printing and the contacts are added to it.
+
 ### Console logos
 
 The consoles' logos (`app/studio/logos/`) are the official ones, taken from Wikimedia Commons, where they are in the
@@ -221,3 +235,6 @@ public domain as too simple for copyright; they remain trademarks of their owner
 
 Mirmire Cartouche, like Cartouche, is free software under the [GNU GPL v3 or later](LICENSE). The 3D models keep
 their own licences, credited above and beside each model.
+
+The Nintendo 64 Game Pak's meshes (`app/carousel/media/n64_cart/`) are not under the GPL: they are distributed with
+Cartouche by permission of their author (see that folder's `LICENSE.txt`) and are not to be reused apart from it.

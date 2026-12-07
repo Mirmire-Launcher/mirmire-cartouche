@@ -4,6 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-media = "cartridge"
+media = "dvd"
 scene = "res://carousel/media/psp_umd/psp_umd.tscn"
-triangle_budget = 2500
+triangle_budget = 5000

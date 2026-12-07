@@ -21,6 +21,18 @@ signal art_progress(download: LabelDownload)
 signal battery_changed(battery: Battery)
 ## An answer told the games not seen yet, as the plugin now marks them.
 signal arrivals_told(arrivals: Arrivals)
+## Where the server's games stand changed: a download started, ended or was put in, or the player asked for a change.
+signal server_downloads_changed(downloads: ServerDownloads)
+## How far the download under way is, told ten times a second at most, apart from its changes of state.
+signal server_progress_changed(progress: ServerProgress)
+## Where the device stands with the player's game server changed: a pairing went on, or the server was read again.
+signal server_link_changed(link: ServerLink)
+## The game server's games were read again.
+signal server_shelf_changed(shelf: ServerShelf)
+## Pictures of a server game's box were found ([method server_art]): the game with those it has.
+signal server_art_found(game: ServerGame)
+## A read of the game server changed what it holds that the player has not seen yet.
+signal server_arrivals_changed(arrivals: ServerArrivals)
 ## Every operation's answer, read from its JSON; callers await the one carrying their request id.
 signal _answered(payload: Dictionary)
 
@@ -29,6 +41,8 @@ const _PLATFORM_DEFINITIONS := "res://data/platforms/daijishou"
 ## Cartouche's own definitions, for platforms Daijishō has none of or names otherwise.
 const _OWN_PLATFORM_DEFINITIONS := "res://data/platforms/cartouche"
 const _PLATFORM_PROFILES := "res://data/platforms/profiles.json"
+## Where each emulator keeps its saves, which the save sync reads.
+const _SAVES := "res://data/platforms/saves.json"
 const _DATA_FOLDERS := "res://data/scan/data_folders.json"
 const _CURTAINS := "res://data/launch/curtains.json"
 ## A start asked now that could only begin after this long is refused (`too_late`); the carousel
@@ -70,6 +84,18 @@ const LabelVariants := AndroidWire.LabelVariants
 const Renamed := AndroidWire.Renamed
 const LabelPicture := AndroidWire.LabelPicture
 const ArtAnswer := AndroidWire.ArtAnswer
+const ServerShelf := AndroidWire.ServerShelf
+const ServerGame := AndroidWire.ServerGame
+const ServerDownloads := AndroidWire.ServerDownloads
+const ServerFetch := AndroidWire.ServerFetch
+const ServerProgress := AndroidWire.ServerProgress
+const ServerLink := AndroidWire.ServerLink
+const ServerTest := AndroidWire.ServerTest
+const LaunchCheck := AndroidWire.LaunchCheck
+const ServerConsoles := AndroidWire.ServerConsoles
+const ServerConsole := AndroidWire.ServerConsole
+const ServerIcon := AndroidWire.ServerIcon
+const ServerArrivals := AndroidWire.ServerArrivals
 
 ## The catalog, loaded when the app starts.
 var catalog := CatalogSummary.new({})
@@ -82,6 +108,25 @@ var _last_request_id := 0
 ## tree starts): read on first need instead, by the first text with a letter its font lacks, such as a
 ## Japanese title, it stalls that frame (about 200 ms on a handheld).
 var _system_fonts_read := WorkerThreadPool.add_task(OS.get_system_fonts)
+
+
+func _init() -> void:
+	# Connected as the services are made, the desktop stand-in's as the plugin's: a test's services skip [method _ready].
+	if _plugin.has_signal(&"server_downloads"):
+		_plugin.connect(&"server_downloads", func(text: String) -> void:
+			server_downloads_changed.emit(ServerDownloads.new(_object(text))))
+	if _plugin.has_signal(&"server_progress"):
+		_plugin.connect(&"server_progress", func(text: String) -> void:
+			server_progress_changed.emit(ServerProgress.new(_object(text))))
+	if _plugin.has_signal(&"server_link_changed"):
+		_plugin.connect(&"server_link_changed", func(text: String) -> void: server_link_changed.emit(ServerLink.new(_object(text))))
+	if _plugin.has_signal(&"server_shelf_changed"):
+		_plugin.connect(&"server_shelf_changed", func(text: String) -> void: server_shelf_changed.emit(ServerShelf.new(_object(text))))
+	if _plugin.has_signal(&"server_art"):
+		_plugin.connect(&"server_art", func(text: String) -> void: server_art_found.emit(ServerGame.new(_object(text))))
+	if _plugin.has_signal(&"server_arrivals_changed"):
+		_plugin.connect(&"server_arrivals_changed", func(text: String) -> void:
+			server_arrivals_changed.emit(ServerArrivals.new(_object(text))))
 
 
 func _enter_tree() -> void:
@@ -98,12 +143,14 @@ func _ready() -> void:
 			label_variant_downloaded.emit(LabelVariant.new(_object(text))))
 		_plugin.connect(&"battery_changed", func(text: String) -> void: battery_changed.emit(Battery.new(_object(text))))
 	else:
+		_plugin.connect(&"art_changed", func(text: String) -> void: art_changed.emit(ArtChange.new(_object(text))))
 		(_plugin as DesktopPlugin).load_snapshot(Diagnostics.argument("snapshot"))
 		(_plugin as DesktopPlugin).start_with_backdrop(Diagnostics.argument("backdrop"), Diagnostics.argument("pixel-veil"))
 		(_plugin as DesktopPlugin).start_with_arrivals(Diagnostics.argument("new-games"))
+		(_plugin as DesktopPlugin).start_with_server_arrivals(Diagnostics.argument("new-server-games"))
 		(_plugin as DesktopPlugin).start_unreadable(Diagnostics.flag("library-unreadable"))
 	if OS.has_feature("android"):
-		AndroidButtons.follow_android()
+		AndroidButtons.follow_android(func(guid: String) -> String: return _query(&"padMapping", [guid], ""))
 	_load_catalog()
 
 
@@ -125,6 +172,7 @@ func _load_catalog() -> void:
 	var definitions := platform_definitions()
 	var data_folders := FileAccess.get_file_as_string(_DATA_FOLDERS)
 	var curtains := FileAccess.get_file_as_string(_CURTAINS)
+	var saves := FileAccess.get_file_as_string(_SAVES)
 	var read := Time.get_ticks_usec()
 	# The platforms with a console model, the one source of what a person may add, and the models not ready yet.
 	var supported := PackedStringArray(Appearance.defaults(ConsoleManifest.found()).keys())
@@ -132,7 +180,7 @@ func _load_catalog() -> void:
 	var coming := PackedStringArray() if from_mirmire() else PackedStringArray(ConsoleManifest.found().filter(
 		func(model: ConsoleManifest) -> bool: return model.is_coming()).map(ConsoleManifest.folder_of))
 	catalog = CatalogSummary.new(_object(_query(&"loadCatalog",
-		[definitions, profiles, data_folders, curtains, supported, coming])))
+		[definitions, profiles, data_folders, curtains, saves, supported, coming])))
 	if Diagnostics.enabled:
 		Diagnostics.trace("plugin", "catalog read in %.1f ms, loaded in %.1f ms" % [(read - started) / 1000.0,
 			(Time.get_ticks_usec() - read) / 1000.0])
@@ -159,6 +207,21 @@ func browse_text(platform_id: String, order: StringName, typed: String) -> Strin
 func title_marks(platform_id: String, position: int, typed: String) -> Array[Vector2i]:
 	var marks: Array[Vector2i] = []
 	for mark in AndroidWire.Marks.new(_object(_query(&"titleMarks", [platform_id, position, typed]))).marks:
+		marks.append(Vector2i(mark.start, mark.length))
+	return marks
+
+
+## What the shelf of [param platform_id]'s boxes on the server shows, as [method browse] does for its games, its index
+## also by state (`state`: what the device holds of each game).
+func browse_server(platform_id: String, order: StringName, typed: String) -> Browse:
+	return Browse.new(_object(_query(&"browseServer", [platform_id, String(order), typed])))
+
+
+## Where the words of [param typed] are in the title of the box at [param position] of [param platform_id]'s shelf of
+## boxes, as [method title_marks] tells them.
+func server_title_marks(platform_id: String, position: int, typed: String) -> Array[Vector2i]:
+	var marks: Array[Vector2i] = []
+	for mark in AndroidWire.Marks.new(_object(_query(&"serverTitleMarks", [platform_id, position, typed]))).marks:
 		marks.append(Vector2i(mark.start, mark.length))
 	return marks
 
@@ -339,6 +402,117 @@ func use_demo_library(games: int, platform_id := "") -> LibraryAnswer:
 	return _typed(await _request(&"useDemoLibrary", [games, platform_id]))
 
 
+## The games of the player's game server, shown as boxes on the shelf above each console's games: a demo library's
+## made-up one, none otherwise.
+func server_shelf() -> ServerShelf:
+	return ServerShelf.new(await _request(&"serverShelf"))
+
+
+## Looks for the pictures of the boxes of [param games] (one console's, come near the middle of its shelf) in the art
+## sources; [signal server_art_found] tells each game whose pictures were found.
+func server_art(games: Array[ServerGame]) -> void:
+	var ids := PackedStringArray()
+	for game in games:
+		ids.append(str(game.id))
+	_query(&"serverArt", [games[0].platform_id, ids])
+
+
+## The shelf of [param platform_id]'s boxes opened: it announces no new game any more, as the marks answered say. The
+## folders the downloads wrote into are looked at again ([signal server_downloads_changed] tells a game whose file is
+## gone as only on the server), and the labels of its games downloading or downloaded are told again
+## ([signal server_art_found]).
+func server_shelf_opened(platform_id: String) -> ServerArrivals:
+	return ServerArrivals.new(_object(_query(&"serverShelfOpened", [platform_id])))
+
+
+## What the game server holds that the player has not seen yet; [signal server_arrivals_changed] then tells each change
+## a read of the server makes.
+func server_arrivals() -> ServerArrivals:
+	return ServerArrivals.new(_object(_query(&"serverArrivals", [])))
+
+
+## The player moved past [param game]'s box: it is not new any more.
+func leave_server_game(game: ServerGame) -> Result:
+	return Result.new(await _request(&"leaveServerGame", [game.platform_id, str(game.id)]))
+
+
+## The player went up to the server's consoles: none of them is new any more, as the marks answered say.
+func server_consoles_opened() -> ServerArrivals:
+	return ServerArrivals.new(_object(_query(&"serverConsolesOpened", [])))
+
+
+## Where the device stands with the player's game server; [signal server_link_changed] then tells each change.
+func server_link() -> ServerLink:
+	return ServerLink.new(_object(_query(&"serverLink", [])))
+
+
+## Starts pairing the RomM server at [param address]: the code to approve in its web page (`waiting`), or why it
+## cannot (`bad_address`, `server_unreachable`, `not_a_server`); [signal server_link_changed] then tells how it ends.
+func pair_server(address: String) -> ServerLink:
+	return ServerLink.new(await _request(&"pairServer", [address]))
+
+
+## Opens the system's picker for what [param check] asks: the console's games folder, where its emulator keeps its saves,
+## or the emulator's own saves folder; answers once the folder is kept writable, or why not.
+func pick_save_folder(check: LaunchCheck) -> Result:
+	var console := check.platform if check.ask == &"console" else ""
+	return Result.new(await _request(&"pickSaveFolder", [check.emulator, console]))
+
+
+## The player's "Test" of the RomM server at [param address], before pairing it: its version, and whether the server
+## paired, when it is that one, still accepts the device (`answered`, `accepted`, `refused`); or why it cannot be paired,
+## as [method pair_server] fails.
+func test_server(address: String) -> ServerTest:
+	return ServerTest.new(await _request(&"testServer", [address]))
+
+
+## The pairing page was left: its polls stop.
+func stop_pairing() -> void:
+	_query(&"stopPairing", [])
+
+
+## Forgets the game server, its token and its games.
+func forget_server() -> ServerLink:
+	return ServerLink.new(_object(_query(&"forgetServer", [])))
+
+
+## Where the server's games stand now; [signal server_downloads_changed] then tells each change.
+func server_downloads() -> ServerDownloads:
+	return ServerDownloads.new(_object(_query(&"serverDownloads", [])))
+
+
+## The player asks for [param games] of one console, in their order, at once: downloaded after those asked before,
+## those only on the server or failed.
+func ask_downloads(games: Array[ServerGame]) -> void:
+	_downloads_changed(&"askDownloads", games)
+
+
+## The player takes [param games] back, waiting or downloading: only on the server again.
+func cancel_downloads(games: Array[ServerGame]) -> void:
+	_downloads_changed(&"cancelDownloads", games)
+
+
+## The player puts [param games], downloaded, in their games; [signal server_downloads_changed] tells once each is in.
+func put_in_games(games: Array[ServerGame]) -> void:
+	_downloads_changed(&"putInGames", games)
+
+
+## Every game of [param platform_id] the server holds that can come, asked for and put in by itself once whole, whatever
+## the setting "After a download": a console just added from the server's consoles.
+func ask_console(platform_id: String) -> void:
+	server_downloads_changed.emit(ServerDownloads.new(_object(_query(&"askConsole", [platform_id]))))
+
+
+## The server's consoles holding games, in its order, each where it stands for the player.
+func server_consoles() -> ServerConsoles:
+	return ServerConsoles.new(await _request(&"serverConsoles"))
+
+
+## RomM's icon of the console [param slug], as a picture file; `no_icon` when the server has none.
+func server_icon(slug: String) -> ServerIcon:
+	return ServerIcon.new(await _request(&"serverIcon", [slug]))
+
+
 ## The images the art sources have for [param game]'s label, every one of both sources, each with
 ## its region and source, in the order they are tried; those not downloaded yet then arrive
 ## through [signal label_variant_downloaded].
@@ -384,12 +558,13 @@ func keep_own_label(game: Game, framing: LabelFraming) -> ArtAnswer:
 
 
 ## Whether disc [param disc] of [param game] can launch (its emulator is installed, its file still
-## there), with the failure [method launch_game] would give; starts and stops nothing. Rehearsing
-## (see [method launch_game]), every game can: the insertion plays.
-func check_launch(game: Game, disc: int) -> Result:
+## there), with the failure [method launch_game] would give, and the folder to ask the player for
+## first ([method pick_save_folder]); starts and stops nothing. Rehearsing (see [method launch_game]),
+## every game can: the insertion plays.
+func check_launch(game: Game, disc: int) -> LaunchCheck:
 	if _rehearsing():
-		return Result.new({"ok": true})
-	return Result.new(await _request(&"checkLaunch", [{"game_id": game.id, "disc": disc}]))
+		return LaunchCheck.new({"ok": true})
+	return LaunchCheck.new(await _request(&"checkLaunch", [{"game_id": game.id, "disc": disc}]))
 
 
 ## Launches disc [param disc] (0 for the first, as [member Game.last_disc] counts) of [param game], hiding the
@@ -431,6 +606,15 @@ func _query(method: StringName, args: Array, nothing := "{}") -> String:
 	if Diagnostics.enabled and method not in [&"loadCatalog", &"browse"]:
 		Diagnostics.trace("plugin", "%s%s = %s" % [method, args, value])
 	return value
+
+
+func _downloads_changed(method: StringName, games: Array[ServerGame]) -> void:
+	if games.is_empty():
+		return
+	var ids := PackedStringArray()
+	for game in games:
+		ids.append(str(game.id))
+	server_downloads_changed.emit(ServerDownloads.new(_object(_query(method, [games[0].platform_id, ids]))))
 
 
 ## The library answer read into its typed objects, timed: the start's library and the demo's.

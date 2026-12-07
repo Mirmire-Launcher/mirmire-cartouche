@@ -497,3 +497,350 @@ msgstr "Retour à Mirmire"
 
 msgid "{points} pts · {week} this week"
 msgstr "{points} pts · {week} cette semaine"
+
+msgid "RomM games"
+msgstr "Jeux RomM"
+
+msgid "Download"
+msgstr "Télécharger"
+
+msgid "Waiting"
+msgstr "En attente"
+
+msgid "{percent} %"
+msgstr "{percent} %"
+
+msgid "Put in my games"
+msgstr "Ranger dans mes jeux"
+
+msgid "In your games"
+msgstr "Dans tes jeux"
+
+msgid "Already in your {console} games"
+msgstr "Déjà dans tes jeux {console}"
+
+msgid "Failed"
+msgstr "Échec"
+
+msgid "Retry"
+msgstr "Réessayer"
+
+msgid "Unavailable"
+msgstr "Indisponible"
+
+msgid "{extension} file unreadable"
+msgstr "Fichier {extension} illisible"
+
+msgid "Console not added yet"
+msgstr "Console pas encore ajoutée"
+
+msgid "Console coming soon to Cartouche"
+msgstr "Console bientôt dans Cartouche"
+
+msgid "Waiting. X to remove it."
+msgstr "En attente. X pour l’enlever."
+
+msgid "Downloading. X to stop it."
+msgstr "En cours. X pour l’arrêter."
+
+
+
+msgid "State"
+msgstr "État"
+
+msgid "By download"
+msgstr "Par téléchargement"
+
+msgid "Downloaded games"
+msgstr "Téléchargés"
+
+msgid "Games put in"
+msgstr "Rangés"
+
+msgid "Neither"
+msgstr "Ni l’un ni l’autre"
+
+msgid "Downloading"
+msgstr "En cours"
+
+msgctxt "choice"
+msgid "Remove"
+msgstr "Retirer"
+
+msgid "Chosen: games to download"
+msgstr "Sélection en cours : jeux à télécharger"
+
+msgid "Chosen: games to put in"
+msgstr "Sélection en cours : jeux à ranger"
+
+msgid "Deselect"
+msgstr "Désélectionner"
+
+msgid "Download the selection ({count})"
+msgstr "Télécharger la sélection ({count})"
+
+msgid "Put the selection in ({count})"
+msgstr "Ranger la sélection ({count})"
+
+msgid "is downloaded · {console}"
+msgstr "est téléchargé · {console}"
+
+msgid "is in your games · {console}"
+msgstr "est rangé dans tes jeux · {console}"
+
+msgid "could not be downloaded · {console}"
+msgstr "n’a pas pu se télécharger · {console}"
+
+msgid "{count} games downloaded"
+msgstr "{count} jeux téléchargés"
+
+msgid "{count} games put in your games"
+msgstr "{count} jeux rangés dans tes jeux"
+
+msgid "{count} failures"
+msgstr "{count} échecs"
+
+msgid "Failed: {games}"
+msgstr "Échec : {games}"
+
+msgid "Notifications"
+msgstr "Notifications"
+
+msgid "A finished game tells you, on every screen"
+msgstr "Un jeu fini te le dit, sur tous les écrans"
+
+msgid "After a download"
+msgstr "Après un téléchargement"
+
+msgid "Wait for me to put it in"
+msgstr "Attendre que je range"
+
+msgid "Put in by itself"
+msgstr "Ranger tout seul"
+
+msgid "RomM server"
+msgstr "Serveur RomM"
+
+msgid "Not connected"
+msgstr "Non connecté"
+
+msgid "This address is not written right."
+msgstr "Cette adresse est mal écrite."
+
+msgid "No server answers at this address."
+msgstr "Aucun serveur ne répond à cette adresse."
+
+msgid "Unencrypted connection"
+msgstr "Connexion non chiffrée"
+
+msgid "Connected to {server}"
+msgstr "Connecté à {server}"
+
+msgid "{server} cannot be reached: its games stay as last read."
+msgstr "{server} est injoignable : ses jeux restent ceux lus la dernière fois."
+
+msgid "{server} no longer accepts Cartouche: pair it again."
+msgstr "{server} n’accepte plus Cartouche : connecte-le à nouveau."
+
+msgid "The code expired."
+msgstr "Le code a expiré."
+
+msgid "Disconnect"
+msgstr "Se déconnecter"
+
+msgid "This server answers in https: type its address without http://."
+msgstr "Ce serveur répond en https : tape son adresse sans http://."
+
+msgid "RomM consoles"
+msgstr "Consoles RomM"
+
+msgid "Already added"
+msgstr "Déjà ajoutée"
+
+msgid "{count} game on the server"
+msgid_plural "{count} games on the server"
+msgstr[0] "{count} jeu sur le serveur"
+msgstr[1] "{count} jeux sur le serveur"
+
+msgid "Coming soon to Cartouche"
+msgstr "Bientôt dans Cartouche"
+
+msgid "Not in Cartouche yet"
+msgstr "Pas encore dans Cartouche"
+
+msgid "Add this console"
+msgstr "Ajouter cette console"
+
+msgid "Add: {console}"
+msgstr "Ajouter : {console}"
+
+msgid "Server games"
+msgstr "Jeux du serveur"
+
+msgid "Download them all and put them in"
+msgstr "Tous les télécharger et les ranger"
+
+msgid "None for now"
+msgstr "Aucun pour l’instant"
+
+msgid "An empty folder is fine: the server's games will arrive in it."
+msgstr "Un dossier vide convient : les jeux du serveur y arriveront."
+
+msgid "no game yet"
+msgstr "aucun jeu pour l’instant"
+
+msgid "The address of your RomM server, such as 192.168.1.20:8080"
+msgstr "L’adresse de ton serveur RomM, comme 192.168.1.20:8080"
+
+msgid "Scan this QR code with your phone, or open {page} and enter this code:"
+msgstr "Scanne ce code QR avec ton téléphone, ou ouvre {page} et entre ce code :"
+
+msgid "Check the address and your connection, and Tailscale if you use it."
+msgstr "Vérifie l’adresse et ta connexion, et Tailscale si tu t’en sers."
+
+msgid "This address is not a RomM server's."
+msgstr "Cette adresse n’est pas celle d’un serveur RomM."
+
+msgid "Check the address."
+msgstr "Vérifie l’adresse."
+
+msgid "The code expired: here is a new one."
+msgstr "Le code a expiré : en voici un nouveau."
+
+msgid "The connection was refused in the web page."
+msgstr "La connexion a été refusée dans la page web."
+
+msgid "From my RomM server"
+msgstr "Depuis mon serveur RomM"
+
+msgid "Cursor"
+msgstr "Curseur"
+
+msgid "Close-up"
+msgstr "Gros plan"
+
+msgid "No games yet"
+msgstr "Aucun jeu pour l’instant"
+
+msgid "Copy games into its folder"
+msgstr "Copie des jeux dans son dossier"
+
+msgid "or"
+msgstr "ou"
+
+msgid "The connection was lost"
+msgstr "La connexion a été perdue"
+
+msgid "The server refused"
+msgstr "Le serveur a refusé"
+
+msgid "The server no longer has this game"
+msgstr "Le serveur n’a plus ce jeu"
+
+msgid "The server's answer could not be read"
+msgstr "La réponse du serveur est illisible"
+
+msgid "Not enough room on the device"
+msgstr "Pas assez de place sur l’appareil"
+
+msgid "Cartouche can no longer write in the games folder"
+msgstr "Cartouche ne peut plus écrire dans le dossier des jeux"
+
+msgid "A file named {name} is already there"
+msgstr "Un fichier nommé {name} existe déjà"
+
+msgid "{name} arrived damaged"
+msgstr "{name} est arrivé endommagé"
+
+msgid "This RomM server is too old for Cartouche."
+msgstr "Ce serveur RomM est trop ancien pour Cartouche."
+
+msgid "Update it to version 5.0 or later."
+msgstr "Mets-le à jour en version 5.0 ou plus récente."
+
+msgid "Test"
+msgstr "Tester"
+
+msgid "{server} answers: RomM {version}."
+msgstr "{server} répond : RomM {version}."
+
+msgid "{server} answers: RomM {version}, and it accepts this device."
+msgstr "{server} répond : RomM {version}, et il accepte cet appareil."
+
+msgid "Your saves go beside your games: allow this folder."
+msgstr "Tes sauvegardes se rangent à côté de tes jeux : autorise ce dossier."
+
+msgid "For your saves to follow you, choose {emulator}'s saves folder ({folder})."
+msgstr "Pour que tes sauvegardes te suivent, choisis le dossier de sauvegardes de {emulator} ({folder})."
+
+msgid "Credits"
+msgstr "Crédits"
+
+msgid "3D models"
+msgstr "Modèles 3D"
+
+msgid "Data"
+msgstr "Données"
+
+msgid "Fonts"
+msgstr "Polices"
+
+msgid "Engine"
+msgstr "Moteur"
+
+msgid "Nintendo 64 cartridge"
+msgstr "Cartouche Nintendo 64"
+
+msgid "PlayStation 2, Wii and Xbox 360 case"
+msgstr "Boîtier PlayStation 2, Wii et Xbox 360"
+
+msgid "GameCube case"
+msgstr "Boîtier GameCube"
+
+msgid "Xbox case"
+msgstr "Boîtier Xbox"
+
+msgid "Game Boy and Game Boy Color box"
+msgstr "Boîte Game Boy et Game Boy Color"
+
+msgid "Game Boy Advance box"
+msgstr "Boîte Game Boy Advance"
+
+msgid "Super Nintendo box"
+msgstr "Boîte Super Nintendo"
+
+msgid "Nintendo 64 box"
+msgstr "Boîte Nintendo 64"
+
+msgid "licence granted to Cartouche"
+msgstr "licence accordée à Cartouche"
+
+msgid "Disc and cartridge images by release"
+msgstr "Images des disques et cartouches par sortie"
+
+msgid "Platforms and emulators"
+msgstr "Plateformes et émulateurs"
+
+msgid "Game titles and serials"
+msgstr "Titres et numéros des jeux"
+
+msgid "Redump and No-Intro, via libretro-database"
+msgstr "Redump et No-Intro, via libretro-database"
+
+msgid "Cartridge prints"
+msgstr "Empreintes des cartouches"
+
+msgid "Disc and box scans"
+msgstr "Scans des disques et des boîtes"
+
+msgid "public dump"
+msgstr "dump public"
+
+msgid "PS2 disc scans"
+msgstr "Scans des disques PS2"
+
+msgid "images stay their owners'"
+msgstr "les images restent à leurs propriétaires"
+
+msgid "Juan Linietsky, Ariel Manzur and Godot contributors"
+msgstr "Juan Linietsky, Ariel Manzur et les contributeurs de Godot"

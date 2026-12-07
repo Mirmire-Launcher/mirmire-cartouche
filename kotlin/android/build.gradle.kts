@@ -75,12 +75,17 @@ tasks.withType<Test>().configureEach {
     // `-Probolectric.enabledSdks=33` runs the Robolectric tests on one Android only, for quick runs.
     providers.gradleProperty("robolectric.enabledSdks").orNull?.let { systemProperty("robolectric.enabledSdks", it) }
     // WireScriptTest checks app/adapters/android/android_wire.gd against the types the plugin sends; `-Pwire.write=true`
-    // writes it.
+    // writes it. `-Pbox.samples=DIR` writes the views of a folder of real boxes for the desktop (ServerSamplesTest).
+    // `-Promm.live=romm.json` reads a real RomM server, `-Promm.standin=URL` pairs with a stand-in (RommLiveTest);
+    // `-Promm.lab=URL -Promm.lab.admin=USER:PASSWORD -Promm.lab.library=DIR` runs the plugin against a disposable RomM
+    // (RommLabTest).
     inputs.file(rootProject.file("../app/adapters/android/android_wire.gd"))
-    providers.gradleProperty("wire.write").orNull?.let {
-        systemProperty("cartouche.wire.write", it)
-        outputs.upToDateWhen { false }
-        outputs.cacheIf { false }
+    listOf("wire.write", "box.samples", "romm.live", "romm.standin", "romm.lab", "romm.lab.admin", "romm.lab.library").forEach { name ->
+        providers.gradleProperty(name).orNull?.let {
+            systemProperty("cartouche.$name", it)
+            outputs.upToDateWhen { false }
+            outputs.cacheIf { false }
+        }
     }
 }
 

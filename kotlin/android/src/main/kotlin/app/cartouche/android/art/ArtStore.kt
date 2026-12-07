@@ -7,6 +7,7 @@ import app.cartouche.android.storage.StorageFailure
 import app.cartouche.android.storage.orUnreadable
 import app.cartouche.android.storage.write
 import app.cartouche.core.art.Absences
+import app.cartouche.core.art.ArtSources
 import app.cartouche.core.art.ArtVersion
 import app.cartouche.core.art.Candidate
 import app.cartouche.core.art.Identity
@@ -20,6 +21,7 @@ import arrow.core.Option
 import arrow.core.Some
 import arrow.core.flatMap
 import arrow.core.getOrNone
+import arrow.core.raise.either
 import arrow.core.right
 import arrow.core.toOption
 import kotlinx.serialization.json.Json
@@ -44,7 +46,7 @@ internal value class Choices(val made: Long)
  * that it is not asked at every start. Images are written atomically: a file there is always a whole image. Safe to use from several
  * threads.
  */
-internal class ArtStore(private val folder: File) {
+internal class ArtStore(private val folder: File, private val variantsKept: Int = VARIANTS_KEPT) {
     private val absentGames =
         StateFile(
             File(folder, "absent.json"),
@@ -67,6 +69,15 @@ internal class ArtStore(private val folder: File) {
 
     private val variants = File(folder, "variants")
 
+    /** The larger copies of variants ([saveVariant]), for a box's face brought close. */
+    private val largeVariants = File(variants, "large")
+
+    /** The images of labels downloaded ahead of their games ([keepAhead]), as downloaded. */
+    private val ahead = File(folder, "ahead")
+
+    /** The labels cut from them, for their games' media until they are in the library. */
+    private val aheadLabels = File(ahead, "labels")
+
     /** The bodies being downloaded; those a stopped process left go as the store is made. */
     private val downloads = File(folder, "downloads").apply { deleteRecursively() }
 
@@ -79,6 +90,15 @@ internal class ArtStore(private val folder: File) {
             File(folder, "again.json"),
             emptyMap<String, Long>(),
             { Option.catch { Json.decodeFromString<Map<String, Long>>(it) }.orUnreadable() },
+            { Json.encodeToString(it) },
+        )
+
+    /** The number of the image order ([ArtSources.ORDER_TEXTURES_FIRST]) the stored labels were last marked for; 0 before any. */
+    private val imageOrder =
+        StateFile(
+            File(folder, "image-order.json"),
+            0,
+            { Option.catch { Json.decodeFromString<Int>(it) }.orUnreadable() },
             { Json.encodeToString(it) },
         )
 
@@ -199,6 +219,38 @@ internal class ArtStore(private val folder: File) {
     private fun marking(game: GameId, shownFor: Option<Identity>): Either<StorageFailure, Unit> =
         provisionalLabels.set(shownFor.fold({ provisionalLabels.get().without(game) }) { provisionalLabels.get().with(game, it) })
 
+    /**
+     * Once after an update to [ArtSources.ORDER_TEXTURES_FIRST]: [earlierFirsts] gives, among the stored labels of [games],
+     * those an earlier order may have taken from a scan where a texture now comes first, each with the image it tried
+     * first; each becomes provisional on that image, as a label found for want of a skipped texture is: asked again only
+     * while ScreenScraper can be, its walk ending at that image without downloading it, so that only a texture before it
+     * replaces the label. A label already provisional, or chosen since [since], is left as it is. The order is recorded
+     * with them, and only once they are: a start that cannot record them marks them again (should the labels be written
+     * and the order not, a label replaced by its texture since is marked again, costing that texture once more).
+     * [earlierFirsts], which indexes
+     * art tables, runs off the store's lock. Answers how many were marked, none once recorded.
+     */
+    fun markEarlierOrder(
+        games: List<Game>,
+        since: Choices,
+        earlierFirsts: (List<Game>) -> Map<GameId, Identity>,
+    ): Either<StorageFailure, Int> {
+        val marked = imageOrder.get() >= ArtSources.ORDER_TEXTURES_FIRST
+        return if (marked) 0.right() else provisionalOn(earlierFirsts(games.filter { stored(it.id).isSome() }), since)
+    }
+
+    @Synchronized
+    private fun provisionalOn(shown: Map<GameId, Identity>, since: Choices): Either<StorageFailure, Int> {
+        val marked =
+            shown.filterKeys { game ->
+                stored(game).isSome() && provisional(game).isNone() && chosenAt.getOrDefault(stem(game), 0) <= since.made
+            }
+        return provisionalLabels
+            .set(marked.entries.fold(provisionalLabels.get()) { labels, (game, image) -> labels.with(game, image) })
+            .flatMap { imageOrder.set(ArtSources.ORDER_TEXTURES_FIRST) }
+            .map { marked.size }
+    }
+
     /** The identity of the image [game]'s label shows for want of a skipped ScreenScraper texture, if so. */
     @Synchronized
     fun provisional(game: GameId): Option<Identity> = provisionalLabels.get().shown(game)
@@ -256,28 +308,70 @@ internal class ArtStore(private val folder: File) {
     /** The image of [candidate] kept by [saveVariant], while it is among the latest ones. */
     fun variant(candidate: Candidate): Option<StoredArt> = Some(variantFile(candidate)).filter(File::isFile).map(::StoredArt)
 
+    /** The larger copy of [candidate]'s image kept by [saveVariant], while it is among the latest ones. */
+    fun largeVariant(candidate: Candidate): Option<StoredArt> = Some(largeFile(candidate)).filter(File::isFile).map(::StoredArt)
+
     /**
-     * Keeps [image], the image of [candidate], to be shown and chosen among a game's other images; only the
-     * [VARIANTS_KEPT] latest ones are kept, the others deleted.
+     * Keeps [image], the image of [candidate], to be shown and chosen among a game's other images, with its [large] copy
+     * when it has one; only the [variantsKept] latest ones are kept, the others deleted.
      */
     @Synchronized
-    fun saveVariant(candidate: Candidate, image: ByteArray): Either<StorageFailure, StoredArt> {
+    fun saveVariant(candidate: Candidate, image: ByteArray, large: Option<ByteArray> = None): Either<StorageFailure, StoredArt> {
         variants.mkdirs()
         val art = StoredArt(variantFile(candidate))
-        return AtomicFile(art.file).write(image).map {
-            // The newest kept, this one first; a file that cannot be deleted only stays until the next save.
-            variants
-                .listFiles()
-                .orEmpty()
-                .filter { NAME.matches(it.name) && it != art.file }
-                .sortedByDescending(File::lastModified)
-                .drop(VARIANTS_KEPT - 1)
-                .forEach(File::delete)
+        return either {
+            large.onSome { bytes ->
+                largeVariants.mkdirs()
+                AtomicFile(largeFile(candidate)).write(bytes).bind()
+                newest(largeVariants, variantsKept, largeFile(candidate))
+            }
+            AtomicFile(art.file).write(image).bind()
+            newest(variants, variantsKept, art.file)
             art
         }
     }
 
     private fun variantFile(candidate: Candidate): File = File(variants, "${sha1(candidate.identity.value)}.jpg")
+
+    private fun largeFile(candidate: Candidate): File = File(largeVariants, "${sha1(candidate.identity.value)}.jpg")
+
+    /** The label cut from [candidate]'s image kept ahead of its game ([keepAhead]), as the games row shows it. */
+    fun labelAhead(candidate: Candidate): Option<File> = Some(aheadLabel(candidate)).filter(File::isFile)
+
+    /**
+     * Keeps [image], [candidate]'s image as downloaded, for the game it is the label of, still arriving, and [label], the
+     * label cut from it: [takeAhead] gives the image to the look for that label, and [labelAhead] the label to the
+     * game's medium meanwhile. Only the [AHEAD_KEPT] latest are kept. False when they could not be kept.
+     */
+    @Synchronized
+    fun keepAhead(candidate: Candidate, image: File, label: ByteArray): Boolean {
+        aheadLabels.mkdirs()
+        val kept = aheadFile(candidate)
+        val cut = aheadLabel(candidate)
+        return (AtomicFile(cut).write(label).isRight() && image.renameTo(kept)).also {
+            if (it) {
+                newest(ahead, AHEAD_KEPT, kept)
+                newest(aheadLabels, AHEAD_KEPT, cut)
+            }
+        }
+    }
+
+    /** Moves [candidate]'s image kept ahead into [image]; false when none is kept. */
+    @Synchronized
+    fun takeAhead(candidate: Candidate, image: File): Boolean = aheadFile(candidate).renameTo(image)
+
+    private fun aheadFile(candidate: Candidate): File = File(ahead, "${sha1(candidate.identity.value)}.jpg")
+
+    private fun aheadLabel(candidate: Candidate): File = File(aheadLabels, "${sha1(candidate.identity.value)}.jpg")
+
+    /** Only the [count] newest images of [dir], [latest] first, stay; a file that cannot be deleted only stays until the next. */
+    private fun newest(dir: File, count: Int, latest: File) = dir
+        .listFiles()
+        .orEmpty()
+        .filter { NAME.matches(it.name) && it != latest }
+        .sortedByDescending(File::lastModified)
+        .drop(count - 1)
+        .forEach(File::delete)
 
     /** Only [kept]'s images stay, and only theirs are stored or looked for from now on (see [saveIfAbsent], [wants]). */
     @Synchronized
@@ -327,6 +421,9 @@ internal class ArtStore(private val folder: File) {
 
         /** Enough for a few screens of a game's images, a few megabytes. */
         const val VARIANTS_KEPT = 48
+
+        /** More than the games downloading together and those downloaded waiting to be put in, for most players. */
+        const val AHEAD_KEPT = 32
 
         /** Without `format`: made for every game at each start. */
         @OptIn(ExperimentalStdlibApi::class)

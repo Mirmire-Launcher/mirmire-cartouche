@@ -41,6 +41,30 @@ func test_two_games_stand_side_by_side_and_neither_jumps_across_the_screen_as_th
 			assert_float(row._placed[0].transform.origin.x).is_less(row._placed[1].transform.origin.x)
 
 
+func test_a_row_sliding_in_is_drawn_at_the_start_of_its_slide_before_it_moves() -> void:
+	var row := _row(9, 4)
+	row.show_games(Fixtures.games(9), 4, 1.5)
+	# The frame of the press: its time, a whole step of the spring after a rest, passed before the row was shown.
+	row._process(Motion.MAX_STEP_S)
+	assert_float(row._scroll).is_equal(2.5)
+	row._process(Fixtures.FRAME_S)
+	assert_float(row._scroll).is_greater(2.5)
+
+
+func test_a_game_alone_slides_in_from_its_side_and_never_jumps_across_the_screen() -> void:
+	for slide: float in [1.5, -1.5, 0.6]:
+		var row := _row(1, 0)
+		var rest := row._placed[0].transform.origin.x
+		row.show_games(Fixtures.games(1), 0, slide)
+		assert_float(signf(row._placed[0].transform.origin.x - rest)).is_equal(signf(slide))
+		for frame in 90:
+			var stood := row._placed[0].transform.origin.x
+			row._process(Fixtures.FRAME_S)
+			# A place apart is about one unit: round a ring of one, it would leave by a side and come back by the other.
+			assert_float(absf(row._placed[0].transform.origin.x - stood)).is_less(0.5)
+		assert_float(row._placed[0].transform.origin.x).is_equal_approx(rest, 0.001)
+
+
 func test_however_the_row_moves_each_game_in_view_has_a_place_of_its_own_at_its_offset() -> void:
 	var random := Fixtures.cases(8)
 	for i in 100:
@@ -151,6 +175,20 @@ func test_the_pick_is_never_the_selected_game_and_every_other_one_can_be_drawn()
 				while row.selected_index() != target:
 					row.step(way)
 			assert_int(row._games.find(row.pick())).is_not_equal(row.selected_index())
+
+
+func test_another_shelf_shows_every_label_already_read_at_once_not_one_a_frame() -> void:
+	var games := Fixtures.games(9)
+	var images: Dictionary[String, Texture2D] = {}
+	for game in games:
+		images[game.title] = ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8))
+	var row := _row(4, 0)
+	row.label_images = auto_free(Fixtures.FakeArt.new(images))
+	row.show_shelf(games, 4, Fixtures.DVDS, row._look)
+	assert_int(row._placed.size()).is_greater(2)
+	for game: int in row._placed:
+		var material: ShaderMaterial = row._placed[game].shown._label_mesh.get_active_material(0)
+		assert_object(material.get_shader_parameter(&"label_texture")).is_equal(images[games[game].title])
 
 
 func test_the_pick_selected_stands_in_the_middle_at_once_among_its_own_neighbours_its_label_drawn() -> void:
