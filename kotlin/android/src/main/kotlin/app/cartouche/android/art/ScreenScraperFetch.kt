@@ -68,6 +68,9 @@ internal data class Credentials(val devId: String, val devPassword: Secret, val 
 internal interface Textures {
     val open: Boolean
 
+    /** Whether the next run may ask it: open, or closed for the last run alone, which a new run opens again. */
+    val usable: Boolean get() = open
+
     suspend fun newRun()
 
     suspend fun networkBack()
@@ -131,6 +134,8 @@ internal class ScreenScraperFetch(
 
     override val open: Boolean get() = state.on(today()) is ScreenScraperState.Open
 
+    override val usable: Boolean get() = state.reopened().on(today()) is ScreenScraperState.Open
+
     override suspend fun newRun() {
         lock.withLock {
             if (requested > 0) trace("art") { "ScreenScraper: $requested requests in the last run" }
@@ -150,14 +155,15 @@ internal class ScreenScraperFetch(
     suspend fun get(texture: Candidate.Texture, progress: Progress, image: File): Either<FetchFailure, Unit> {
         checkAccount()
         val sent = admitted().getOrElse { return it.left() }
+        val largest = if (texture.media.boxFace) ArtImages.FACE_LARGEST else ArtImages.LARGEST
         val url =
             url(
                 IMAGE,
                 "systemeid" to "${texture.system.id}",
                 "jeuid" to "${texture.game.id}",
                 "media" to texture.media.name,
-                "maxwidth" to "$SIZE",
-                "maxheight" to "$SIZE",
+                "maxwidth" to "$largest",
+                "maxheight" to "$largest",
             )
         return try {
             val body = TextureSink(image)
@@ -313,7 +319,6 @@ internal class ScreenScraperFetch(
         private const val API = "https://api.screenscraper.fr/api2/"
         private const val IMAGE = "mediaJeu.php"
         private const val USER = "ssuserInfos.php"
-        private const val SIZE = 1024
         private const val MINUTE = 60_000L
 
         /** How long the next request waits after a 429, from its arrival. */

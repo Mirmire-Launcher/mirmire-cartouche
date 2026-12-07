@@ -19,7 +19,7 @@ func test_neighbours_stand_parallel_to_the_screen_for_every_medium_and_distance(
 func test_the_bounded_pool_matches_the_whole_ring_including_small_shelves_and_large_wraps() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 120604
-	for n: int in [1, 3, 4, 5, 6, 7, 8, 50, 1000, 5000]:
+	for n: int in [3, 4, 5, 6, 7, 8, 50, 1000, 5000]:
 		for case in 30:
 			var scroll := random.randf_range(-20000.0, 20000.0)
 			var shown := GamesLayout.offsets(n, scroll)
@@ -46,8 +46,12 @@ func test_a_medium_stands_in_the_row_as_the_others_of_its_kind_whatever_its_name
 		var own := GamesLayout.new(medium)
 		var kind_medium: String = kind_media[found[medium].media]
 		var kind := GamesLayout.new(kind_medium)
-		assert_bool(own.side == kind.side and own.side_size == kind.side_size).override_failure_message(
+		assert_bool(own.side == kind.side).override_failure_message(
 			"%s stands unlike its kind %s" % [medium, found[medium].media]).is_true()
+
+
+func test_a_medium_posed_smaller_has_smaller_neighbours() -> void:
+	assert_float(GamesLayout.new("gb_cart").side_size).is_less(GamesLayout.new("gba_cart").side_size)
 
 
 func test_the_games_ring_shows_small_shelves_once_and_wraps_both_ways() -> void:

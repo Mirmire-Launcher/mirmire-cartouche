@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 class_name LabelChooser
 extends Node
-## The images a game's label can show, as cards: the sources' images, read as they download, and
-## a card for a picture of the user's own, picked with the system's picker and framed with the stick,
+## The images a game's label can show, as cards ([LabelStrip]): the sources' images, read as they download, and,
+## standing apart before them, a card for a picture of the user's own, picked with the system's picker and framed with the stick,
 ## L1 / R1 or by touch. The disc previews the card with the focus. [DiscProperties] plays the moves
 ## between its screens and asks for what is kept.
 
@@ -15,7 +15,7 @@ signal picture_read(picture: Texture2D)
 ## How fast the stick moves a picture being framed, in label widths a second, and how many times
 ## closer L1 / R1 frame it in a second.
 const _FRAMING_SPEED := 0.6
-const _ZOOM_SPEED := 1.8
+const ZOOM_SPEED := 1.8
 
 var row: ShelfRow
 var art: GameArt
@@ -28,8 +28,11 @@ var android: AndroidServices:
 ## The game whose picture, as framed, shows on its disc until its kept image is read.
 var framed_game := ""
 
+var _strip: LabelStrip
 var _cards: HBoxContainer
 var _prompt: Label
+## What the prompt says, before the place of the image with the focus among the sources'.
+var _asked := ""
 var _game: AndroidServices.Game
 var _kind := LabelZone.Shape.DISC
 ## The images of [member _game]'s label downloaded since they were asked for, by source and region
@@ -41,16 +44,16 @@ var _picture_reader := ImageReader.new()
 var _picture: AndroidServices.LabelPicture
 var _picture_texture: Texture2D
 var _framing := LabelFraming.new()
-## The last pinch counted: its frame, place and factor.
-var _pinched: Array = []
+var _pinch := Pinch.new()
 
 
-func _init(cards: HBoxContainer, prompt: Label) -> void:
-	_cards = cards
+func _init(strip: LabelStrip, prompt: Label) -> void:
+	_strip = strip
 	_prompt = prompt
 
 
 func _ready() -> void:
+	_cards = _strip.cards
 	add_child(_reader)
 	_reader.read.connect(_on_image_read)
 	add_child(_picture_reader)
@@ -86,22 +89,24 @@ func fill(answer: AndroidServices.LabelVariants) -> void:
 			_read(card, path)
 	var own := LabelCard.new("", "", tr("My own image"), true)
 	own.focus_entered.connect(row.show_own_label)
+	own.focus_entered.connect(_count.bind(own))
 	own.pressed.connect(own_pressed.emit)
-	_cards.add_child(own)
+	_strip.own.add_child(own)
 	_shape_card(own)
+	_join(own)
 	if _game.label_own:
 		if art.has_texture(_game):
 			own.show_label(art.texture(_game))
 		else:
 			art.request(_game)
-	_prompt.text = (tr("Choose the label's image") if answer.variants
-		else tr("No other image of this game is known"))
+	_asked = tr("Choose the label's image") if answer.variants else tr("No other image of this game is known")
+	_prompt.text = _asked
 
 
 func clear() -> void:
 	_reader.cancel_all()
-	for card in _cards.get_children():
-		_cards.remove_child(card)
+	for card in _cards.get_children() + _strip.own.get_children():
+		card.get_parent().remove_child(card)
 		card.queue_free()
 
 
@@ -109,7 +114,7 @@ func clear() -> void:
 ## included), else the first: the closest region's, or the user's own when there is none.
 func focus_current() -> void:
 	var cards: Array[LabelCard] = []
-	cards.assign(_cards.get_children())
+	cards.assign(_cards.get_children() + _strip.own.get_children())
 	var chosen := cards.filter(func(card: LabelCard) -> bool:
 		return (card.own and _game.label_own) or (not card.own and _game.has_label_region
 			and card.region == _game.label_region and card.source == _game.label_source))
@@ -118,9 +123,9 @@ func focus_current() -> void:
 		return
 
 
-## The card of the user's own picture: the last one.
+## The card of the user's own picture.
 func own_card() -> LabelCard:
-	return _cards.get_child(-1) as LabelCard
+	return _strip.own.get_child(0) as LabelCard
 
 
 ## Keeps [param card]'s image, downloaded, on the label; kept even once the card is gone.
@@ -170,7 +175,7 @@ func frame(delta: float) -> void:
 	if push.is_zero_approx() and is_zero_approx(zoom):
 		return
 	_follow(push * _FRAMING_SPEED * delta)
-	_framing.zoom_by(pow(_ZOOM_SPEED, zoom * delta), _picture.size)
+	_framing.zoom_by(pow(ZOOM_SPEED, zoom * delta), _picture.size)
 	_preview_framed()
 
 
@@ -180,14 +185,9 @@ func move_picture(by: Vector2) -> void:
 	_preview_framed()
 
 
-## Pinching zooms the picture being framed. Godot hands the same pinch over twice in a frame: only
-## the first counts.
+## Pinching zooms the picture being framed.
 func pinch(event: InputEventMagnifyGesture) -> void:
-	var seen := [Engine.get_process_frames(), event.position, event.factor]
-	if seen == _pinched:
-		return
-	_pinched = seen
-	_framing.zoom_by(event.factor, _picture.size)
+	_framing.zoom_by(_pinch.factor(event), _picture.size)
 	_preview_framed()
 
 
@@ -225,7 +225,27 @@ func show_kept_label(on_disc := true) -> void:
 	_picture_texture = null
 
 
+## Left and right go from the own card to the first image and back, and no further than the last.
+func _join(own: LabelCard) -> void:
+	own.focus_neighbor_left = ^"."
+	if _cards.get_child_count() == 0:
+		own.focus_neighbor_right = ^"."
+		return
+	var first := _cards.get_child(0) as LabelCard
+	var last := _cards.get_child(-1) as LabelCard
+	own.focus_neighbor_right = own.get_path_to(first)
+	first.focus_neighbor_left = first.get_path_to(own)
+	last.focus_neighbor_right = ^"."
+
+
+## The prompt tells where [param card] is among the sources' images, so that a row going on past the screen's edge
+## reads as one: "3 / 12"; nothing more on the own card.
+func _count(card: LabelCard) -> void:
+	_prompt.text = _asked if card.own else "%s  ·  %d / %d" % [_asked, card.get_index() + 1, _cards.get_child_count()]
+
+
 func _preview(card: LabelCard) -> void:
+	_count(card)
 	if card.is_ready():
 		Diagnostics.trace("properties", "image of '%s' from %s on the disc" % [card.region, card.source])
 		row.preview_label(card.label)
@@ -242,9 +262,7 @@ func _preview_framed() -> void:
 
 func _region_cards() -> Array[LabelCard]:
 	var cards: Array[LabelCard] = []
-	for card: LabelCard in _cards.get_children():
-		if not card.own:
-			cards.append(card)
+	cards.assign(_cards.get_children())
 	return cards
 
 
