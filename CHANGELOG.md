@@ -5,6 +5,11 @@ follows [Keep a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-08
+
+### Fixed
+
+- PSP, DS, Switch, Dreamcast, Mega Drive and Master System games get their labels.
 
 ## [0.6.0] - 2026-12-07
 
@@ -240,6 +245,7 @@ the emulators you already have. NES, Super Nintendo, Nintendo 64, GameCube, Wii,
 Game Boy Advance, PlayStation, PlayStation 2, Xbox and Xbox 360; labels from ScreenScraper and LaunchBox; filters,
 a wheel to order your consoles, renaming; controller and touch; English and French.
 
+[0.6.1]: ../../compare/v0.6.0...v0.6.1
 [0.6.0]: ../../compare/v0.5.1...v0.6.0
 [0.5.1]: ../../compare/v0.5.0...v0.5.1
 [0.5.0]: ../../compare/v0.4.1...v0.5.0

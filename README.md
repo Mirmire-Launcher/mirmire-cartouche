@@ -120,7 +120,8 @@ You need Godot 4.7.2 with its export templates, JDK 21, the Android SDK, Python 
 versions are in [CONTRIBUTING.md](CONTRIBUTING.md#build-and-check). Releases are exported with
 Cartouche's own Godot Android template: Godot 4.7.2 plus six small patches, built once with
 `scripts/godot_template.sh build` and cached. Without it the export uses Godot's official template: the same app,
-heavier ([docs/README.md](docs/README.md#the-engine-template)).
+heavier ([docs/README.md](docs/README.md#the-engine-template)). To change the patches:
+[docs/changing-the-engine.md](docs/changing-the-engine.md).
 
 Releases are built and published by GitHub Actions when a version tag is pushed: [docs/mirmire-releasing.md](docs/mirmire-releasing.md).
 
