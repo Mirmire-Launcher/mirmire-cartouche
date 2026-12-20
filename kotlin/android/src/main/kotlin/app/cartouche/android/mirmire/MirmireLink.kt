@@ -145,7 +145,7 @@ internal class MirmireLink private constructor(private val context: Context, val
 
     /** Asks Mirmire to play [game]; none for a game that is not Mirmire's. */
     fun playIntent(game: GameId): Option<Intent> = mirmireIdOf(game).map { id ->
-        Intent(ACTION_PLAY).setPackage(MIRMIRE_PACKAGE).putExtra(EXTRA_GAME_ID, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        Intent(ACTION_PLAY).setPackage(MIRMIRE_PACKAGE).putExtra(EXTRA_GAME_ID, id).putExtra(EXTRA_SENDER, sender()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     /**
@@ -227,7 +227,14 @@ internal class MirmireLink private constructor(private val context: Context, val
 
     /** Asks Mirmire to open [screen] (settings, widgets or achievements) over Big Picture. */
     fun openIntent(screen: String): Intent =
-        Intent(ACTION_OPEN).setPackage(MIRMIRE_PACKAGE).putExtra(EXTRA_SCREEN, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        Intent(ACTION_OPEN).setPackage(MIRMIRE_PACKAGE).putExtra(EXTRA_SCREEN, screen).putExtra(EXTRA_SENDER, sender()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /**
+     * Says who asks: Android records which app made a PendingIntent, and Mirmire reads that. It is never sent, and
+     * names only this app, so it does nothing in anyone else's hands.
+     */
+    private fun sender(): android.app.PendingIntent = android.app.PendingIntent.getBroadcast(
+        context, 0, Intent().setPackage(context.packageName), android.app.PendingIntent.FLAG_IMMUTABLE)
 
     /**
      * Tells Mirmire what is chosen, for its second screen: [shown] is `console:<platform id>`, `game:<game id>` or empty
@@ -251,6 +258,7 @@ internal class MirmireLink private constructor(private val context: Context, val
         const val ACTION_PLAY = "com.mirmire.action.PLAY_GAME"
         const val EXTRA_GAME_ID = "com.mirmire.extra.GAME_ID"
         const val ACTION_OPEN = "com.mirmire.action.OPEN"
+        const val EXTRA_SENDER = "com.mirmire.extra.SENDER"
         const val EXTRA_SCREEN = "com.mirmire.extra.SCREEN"
         private const val ID_PREFIX = "mirmire/"
         private const val CONSOLE = "console:"
